@@ -31,3 +31,4 @@ vite.config.js.timestamp-*
 misc/release/notes.md
 
 cache
+build
