@@ -284,3 +284,13 @@ node dist\main.js
 
 ---
 
+## 后续：
+
+
+ML 部分
+
+PG 扩展自己编译的部分 （2个）
+
+把他们打包成最好一个 exe 文件 （Go?） 还有 redis 也要放进去
+
+$env:PATH = "$PROJECT\cache\libvips\vips-dev-8.19\bin;$env:PATH" 这里最好不要放到 cache 中去
