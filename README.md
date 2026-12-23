@@ -287,9 +287,50 @@ node dist\main.js
 ## 后续：
 
 
+### PostgreSQL 部分
+
+PostgreSQL 扩展自编译部分（2 个）
+
+https://github.com/1299172402/immich_postgresql
+
+#### 1. 创建数据库与用户
+
+以 postgres 超级用户登录 psql，执行：
+
+```sql
+CREATE DATABASE immich;
+CREATE USER immich WITH PASSWORD '你的强密码';
+GRANT ALL PRIVILEGES ON DATABASE immich TO immich;
+```
+
+#### 2. 授予超级用户权限
+
+Immich 默认要求数据库用户拥有超级用户权限，并依赖 VectorChord 扩展（及其前置依赖 pgvector）。
+
+```sql
+ALTER USER immich WITH SUPERUSER;
+```
+
+> 此方式最简单，但会赋予该用户最高权限。官方自动化备份（`pg_dumpall`）等功能也依赖超级用户权限才能正常工作。
+
+#### 3. 配置 `shared_preload_libraries`
+
+编辑 `postgresql.conf`，找到 `shared_preload_libraries` 一行（可能被 `#` 注释）。
+
+若该行不存在或被注释，在文件末尾添加：
+
+```ini
+shared_preload_libraries = 'vchord.dll'
+```
+
+修改配置后，**必须重启 PostgreSQL 服务**才能使 shared_preload_libraries 生效。
+
+### 其他
+
 ML 部分
 
-PG 扩展自己编译的部分 （2个）
+
+
 
 把他们打包成最好一个 exe 文件 （Go?） 还有 redis 也要放进去
 
