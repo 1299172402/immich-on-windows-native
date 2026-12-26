@@ -14,6 +14,10 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - uses: pnpm/action-setup@v6
 
       - uses: actions/setup-node@v7
         with:
@@ -23,11 +27,9 @@ jobs:
       - name: Install dependencies
         shell: cmd
         run: |
-          corepack enable
+          pnpm install --filter immich --frozen-lockfile
           if errorlevel 1 exit /b 1
-          corepack pnpm install --filter immich --frozen-lockfile
+          pnpm --filter @immich/native-core install --frozen-lockfile
           if errorlevel 1 exit /b 1
-          corepack pnpm --filter @immich/native-core install --frozen-lockfile
-          if errorlevel 1 exit /b 1
-          corepack pnpm install --filter immich-web --frozen-lockfile
+          pnpm install --filter immich-web --frozen-lockfile
           if errorlevel 1 exit /b 1
