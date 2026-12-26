@@ -325,12 +325,49 @@ shared_preload_libraries = 'vchord.dll'
 
 修改配置后，**必须重启 PostgreSQL 服务**才能使 shared_preload_libraries 生效。
 
+### ML 部分
+
+#### 准备
+
+```powershell
+uv sync --extra cpu
+```
+
+#### 启动 ML 服务
+
+```powershell
+$PROJECT = "D:\Documents\GitHub\immich-on-windows-native"
+$MlCache = "$PROJECT\cache\ml"   # 模型缓存目录（默认会放到 C:\Users\XXX\.cache\immich_ml）
+
+$env:MACHINE_LEARNING_CACHE_FOLDER = $MlCache
+$env:MACHINE_LEARNING_MODEL_TTL    = "0"        # 禁用空闲自动卸载（强烈建议，见坑 1）
+$env:MACHINE_LEARNING_MODEL_ARENA  = "false"    # 与容器一致，节省内存
+$env:HF_ENDPOINT                   = "https://hf-mirror.com"   # 可选：走国内镜像下载模型
+
+Set-Location "$PROJECT\machine-learning"
+uv run uvicorn immich_ml.main:app --host 127.0.0.1 --port 3003 --no-access-log
+```
+
+#### 启动 Server
+
+在另一终端中运行 immich-server，并追加把 ML 地址指向本地：
+
+```powershell
+$env:IMMICH_MACHINE_LEARNING_URL = "127.0.0.1"
+
+Set-Location "$PROJECT\server"
+node dist\main.js
+```
+
+#### ML部分还会踩到的坑（AI总结）
+
+1. **空闲 5 分钟进程自己没了**：`main.py:252` 的 `idle_shutdown_task` 用 `os.kill(os.getpid(), signal.SIGINT)`，Windows 上等于 `TerminateProcess`（直接硬杀，退出码 2）。不想莫名其妙挂掉就把 `MACHINE_LEARNING_MODEL_TTL=0`（默认 300 秒）。
+2. **模型损坏自动清缓存会报错**：`models/base.py:113` 检查 `rmtree.avoids_symlink_attacks`，Windows 下为 `False` → `RuntimeError: Attempted to clear cache, but rmtree is not safe on this platform`。只有检测到模型文件损坏时才走到，遇到了再对付（临时把该检查去掉或手动删 `cache\ml\<model>`）。
+3. **`prepare` 子进程找不到模块**：从别的目录启动 uvicorn（例如仓库根）会 `No module named immich_ml.sessions`。要不在 machine-learning 下启动。
+4. **别用 `uv run python -m immich_ml`**：那条路是 gunicorn（__main__.py）。想保留这个入口的话，可以在 __main__.py 开头加 `if sys.platform == "win32": uvicorn.run("immich_ml.main:app", host=..., port=...)`，但直接用 uvicorn CLI 更省事。
+5. 改完记得跟 README 里 5a/5b 那样把补丁记到 README 新增的「## ML 部分」一节；上游 CI 的 `mise //machine-learning:check`（`mypy --strict`）和 `lint`（ruff）如果还想在 Windows 上过，`fcntl = None`、条件类定义那两处可能需要 `# type: ignore` / `TYPE_CHECKING` 处理。
+
 ### 其他
-
-ML 部分
-
-
-
 
 把他们打包成最好一个 exe 文件 （Go?） 还有 redis 也要放进去
 
