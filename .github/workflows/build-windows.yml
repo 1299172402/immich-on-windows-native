@@ -13,6 +13,7 @@ jobs:
     runs-on: windows-latest
     env:
       LIBVIPS_VERSION: "8.19.0"
+      WALKRS_VERSION: "0.0.17"
 
     steps:
       - uses: actions/checkout@v7
@@ -104,4 +105,53 @@ jobs:
           $env:Path = "$env:LIBVIPS_BIN;$env:Path"
           Set-Location "$env:GITHUB_WORKSPACE\server"
           node -e "import('@immich/native-core').then(m => console.log('native ok', m.vipsVersion()))"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Cache walkrs source and target
+        uses: actions/cache@v6
+        with:
+          path: cache/walkrs
+          key: walkrs-${{ env.WALKRS_VERSION }}-win64
+
+      - name: Build @immich/walkrs
+        shell: pwsh
+        run: |
+          $PROJECT   = $env:GITHUB_WORKSPACE
+          $CacheDir  = "$PROJECT\cache"
+          $WalkrsDir = "$CacheDir\walkrs"
+          $Ver       = $env:WALKRS_VERSION
+          New-Item -ItemType Directory -Force -Path $WalkrsDir | Out-Null
+
+          # 1) 下载源码 tar.gz
+          if (-not (Test-Path "$WalkrsDir\walkrs-v$Ver.tar.gz")) {
+              Invoke-WebRequest -Uri "https://codeload.github.com/immich-app/walkrs/tar.gz/refs/tags/walkrs-v$Ver" `
+                  -OutFile "$WalkrsDir\walkrs-v$Ver.tar.gz"
+          }
+
+          # 2) 解压（顶层目录：walkrs-walkrs-v0.0.17）
+          $Src = "$WalkrsDir\walkrs-walkrs-v$Ver"
+          if (-not (Test-Path "$Src\Cargo.toml")) {
+              tar.exe -xzf "$WalkrsDir\walkrs-v$Ver.tar.gz" -C $WalkrsDir
+          }
+
+          # 3) 编译：先清掉 native-core 遗留的 RUSTFLAGS，避免强制链接 glib 系列
+          $env:Path      = "$env:USERPROFILE\.cargo\bin;$env:Path"
+          $env:RUSTFLAGS = ""
+          Set-Location $Src
+          cargo build --release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          # 4) 找 pnpm 包目录并复制 dll
+          $WalkrsPkg = Get-ChildItem "$PROJECT\node_modules\.pnpm" -Directory -Filter "@immich+walkrs@*" |
+                       Select-Object -First 1
+          if (-not $WalkrsPkg) { throw "未找到 @immich/walkrs 的 pnpm 包目录，请检查 pnpm install 是否完成" }
+
+          $Target = Join-Path $WalkrsPkg.FullName "node_modules\@immich\walkrs\dist\walkrs.win32-x64-msvc.node"
+          Copy-Item ".\target\release\walkrs.dll" $Target -Force
+
+      - name: Verify walkrs can be loaded
+        shell: pwsh
+        run: |
+          Set-Location "$env:GITHUB_WORKSPACE\server"
+          node -e "import('@immich/walkrs').then(m => console.log('walkrs ok', Object.keys(m).join(',')))"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
