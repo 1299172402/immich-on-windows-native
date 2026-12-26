@@ -80,13 +80,12 @@ jobs:
           echo "RUSTFLAGS=$rustFlags"                    >> $env:GITHUB_ENV
           echo "LIBVIPS_BIN=$LibvipsDir\bin"             >> $env:GITHUB_ENV
 
-      - name: Cache Rust target
-        uses: actions/cache@v6
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
         with:
-          path: native/target
-          key: rust-target-${{ runner.os }}-${{ hashFiles('native/Cargo.lock') }}
-          restore-keys: |
-            rust-target-${{ runner.os }}-
+          workspaces: native
+          shared-key: libvips-${{ env.LIBVIPS_VERSION }}
+          cache-workspace-crates: true
 
       - name: Build @immich/native-core
         shell: pwsh
