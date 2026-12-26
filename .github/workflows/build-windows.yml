@@ -1,0 +1,33 @@
+name: Build Immich on Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**/*.md'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        shell: cmd
+        run: |
+          corepack enable
+          if errorlevel 1 exit /b 1
+          corepack pnpm install --filter immich --frozen-lockfile
+          if errorlevel 1 exit /b 1
+          corepack pnpm --filter @immich/native-core install --frozen-lockfile
+          if errorlevel 1 exit /b 1
+          corepack pnpm install --filter immich-web --frozen-lockfile
+          if errorlevel 1 exit /b 1
