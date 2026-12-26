@@ -209,8 +209,9 @@ jobs:
           $dir = Split-Path $exe -Parent
           echo "PATH=$dir;$env:PATH" >> $env:GITHUB_ENV
 
-          # 验证版本
-          extism-js --version   # 应输出 1.7.0
+      - name: Verify extism-js
+        shell: pwsh
+        run: extism-js --version
 
       - name: Build sdk, plugins and server
         shell: pwsh
