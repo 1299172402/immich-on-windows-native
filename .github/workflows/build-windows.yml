@@ -155,3 +155,36 @@ jobs:
           Set-Location "$env:GITHUB_WORKSPACE\server"
           node -e "import('@immich/walkrs').then(m => console.log('walkrs ok', Object.keys(m).join(',')))"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Patch @futo-org/backups-orchestrator-api
+        shell: pwsh
+        run: |
+          $Project = $env:GITHUB_WORKSPACE
+          $Pattern = "$Project\node_modules\.pnpm\@futo-org+backups-orchestra_*\node_modules\@futo-org\backups-orchestrator-api\dist\repositories\database.repository.js"
+          $Files = Get-ChildItem -Path $Pattern -ErrorAction SilentlyContinue
+          if (-not $Files) {
+              throw "未找到 @futo-org/backups-orchestrator-api 的 database.repository.js，请确认 pnpm install 已完成"
+          }
+          $File = $Files[0].FullName
+
+          $content = Get-Content $File -Raw
+          if ($content -match 'pathToFileURL') {
+              Write-Host "已打过补丁，跳过: $File"
+              return
+          }
+
+          # 1) 添加 import（字面量替换，避免 {} 被当正则）
+          $content = $content.Replace(
+              "import { join } from 'node:path';",
+              "import { join } from 'node:path';`nimport { pathToFileURL } from 'node:url';"
+          )
+
+          # 2) 在 path: { join }, 后插入 import 属性（保留原缩进）
+          $content = $content -replace "(?m)^(\h*)path: \{ join \},", "`$1path: { join },`n`$1import: (filePath) => import(pathToFileURL(filePath).href),"
+
+          [System.IO.File]::WriteAllText($File, $content)
+
+          if (-not (Select-String -Path $File -Pattern 'pathToFileURL' -Quiet)) {
+              throw "补丁失败: pathToFileURL 未写入"
+          }
+          Write-Host "补丁成功: $File"
