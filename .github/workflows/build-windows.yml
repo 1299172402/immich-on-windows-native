@@ -33,3 +33,53 @@ jobs:
           if errorlevel 1 exit /b 1
           pnpm install --filter immich-web --frozen-lockfile
           if errorlevel 1 exit /b 1
+
+      - name: Prepare libvips and shim
+        shell: pwsh
+        run: |
+          $PROJECT = $env:GITHUB_WORKSPACE
+          $CacheDir = "$PROJECT\cache"
+          $LibvipsDir = "$CacheDir\libvips\vips-dev-8.19"
+          $ShimDir = "$CacheDir\libvips-shim"
+          $Zip = "$CacheDir\vips-dev-x64-all-8.19.0.zip"
+          $Url = "https://github.com/libvips/build-win64-mxe/releases/download/v8.19.0/vips-dev-x64-all-8.19.0.zip"
+
+          New-Item -ItemType Directory -Force -Path $CacheDir, "$CacheDir\libvips", $ShimDir | Out-Null
+
+          if (-not (Test-Path $Zip)) {
+              Invoke-WebRequest -Uri $Url -OutFile $Zip
+          }
+
+          if (-not (Test-Path "$LibvipsDir\bin\libvips-42.dll")) {
+              Expand-Archive -Path $Zip -DestinationPath "$CacheDir\libvips" -Force
+          }
+
+          foreach ($n in 'glib-2.0','gobject-2.0','gio-2.0','gmodule-2.0') {
+              Copy-Item "$LibvipsDir\lib\lib$n.lib" "$ShimDir\$n.lib" -Force
+          }
+
+          # 持久化环境变量到后续步骤
+          $nativeLib  = ($LibvipsDir -replace '\\','/') + "/lib"
+          $nativeShim = ($ShimDir -replace '\\','/')
+          $rustFlags  = "-L native=$nativeLib -L native=$nativeShim -l dylib=glib-2.0 -l dylib=gobject-2.0 -l dylib=gio-2.0 -l dylib=gmodule-2.0"
+
+          echo "PKG_CONFIG_PATH=$LibvipsDir\lib\pkgconfig" >> $env:GITHUB_ENV
+          echo "RUSTFLAGS=$rustFlags" >> $env:GITHUB_ENV
+          echo "LIBVIPS_BIN=$LibvipsDir\bin" >> $env:GITHUB_ENV
+
+      - name: Build @immich/native-core
+        shell: pwsh
+        run: |
+          # 临时将 libvips 的 bin 目录加入 PATH，供 Rust 运行时查找 DLL
+          $env:Path = "$env:LIBVIPS_BIN;$env:Path"
+
+          pnpm --filter @immich/native-core build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify native-core can be loaded
+        shell: pwsh
+        run: |
+          $env:Path = "$env:LIBVIPS_BIN;$env:Path"
+          Set-Location "$env:GITHUB_WORKSPACE\server"
+          node -e "import('@immich/native-core').then(m => console.log('native ok', m.vipsVersion()))"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
