@@ -11,6 +11,8 @@ on:
 jobs:
   build-windows:
     runs-on: windows-latest
+    env:
+      LIBVIPS_VERSION: "8.19.0"
 
     steps:
       - uses: actions/checkout@v7
@@ -34,15 +36,27 @@ jobs:
           pnpm install --filter immich-web --frozen-lockfile
           if errorlevel 1 exit /b 1
 
+      - name: Cache libvips
+        uses: actions/cache@v6
+        with:
+          path: |
+            cache/libvips
+            cache/libvips-shim
+          key: libvips-${{ env.LIBVIPS_VERSION }}-win64
+
       - name: Prepare libvips and shim
         shell: pwsh
         run: |
           $PROJECT = $env:GITHUB_WORKSPACE
           $CacheDir = "$PROJECT\cache"
-          $LibvipsDir = "$CacheDir\libvips\vips-dev-8.19"
-          $ShimDir = "$CacheDir\libvips-shim"
-          $Zip = "$CacheDir\vips-dev-x64-all-8.19.0.zip"
-          $Url = "https://github.com/libvips/build-win64-mxe/releases/download/v8.19.0/vips-dev-x64-all-8.19.0.zip"
+
+          $Version     = $env:LIBVIPS_VERSION                       # 8.19.0
+          $MajorMinor  = ($Version -split '\.')[0..1] -join '.'     # 8.19  ← 目录名用
+
+          $LibvipsDir = "$CacheDir\libvips\vips-dev-$MajorMinor"
+          $ShimDir    = "$CacheDir\libvips-shim"
+          $Zip        = "$CacheDir\vips-dev-x64-all-$Version.zip"
+          $Url        = "https://github.com/libvips/build-win64-mxe/releases/download/v$Version/vips-dev-x64-all-$Version.zip"
 
           New-Item -ItemType Directory -Force -Path $CacheDir, "$CacheDir\libvips", $ShimDir | Out-Null
 
@@ -64,8 +78,8 @@ jobs:
           $rustFlags  = "-L native=$nativeLib -L native=$nativeShim -l dylib=glib-2.0 -l dylib=gobject-2.0 -l dylib=gio-2.0 -l dylib=gmodule-2.0"
 
           echo "PKG_CONFIG_PATH=$LibvipsDir\lib\pkgconfig" >> $env:GITHUB_ENV
-          echo "RUSTFLAGS=$rustFlags" >> $env:GITHUB_ENV
-          echo "LIBVIPS_BIN=$LibvipsDir\bin" >> $env:GITHUB_ENV
+          echo "RUSTFLAGS=$rustFlags"                    >> $env:GITHUB_ENV
+          echo "LIBVIPS_BIN=$LibvipsDir\bin"             >> $env:GITHUB_ENV
 
       - name: Build @immich/native-core
         shell: pwsh
