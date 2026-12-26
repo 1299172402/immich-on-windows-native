@@ -28,14 +28,10 @@ jobs:
           cache: 'pnpm'
 
       - name: Install dependencies
-        shell: cmd
+        shell: pwsh
         run: |
-          pnpm install --filter immich --frozen-lockfile
-          if errorlevel 1 exit /b 1
-          pnpm --filter @immich/native-core install --frozen-lockfile
-          if errorlevel 1 exit /b 1
-          pnpm install --filter immich-web --frozen-lockfile
-          if errorlevel 1 exit /b 1
+          pnpm install --frozen-lockfile
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Cache libvips
         uses: actions/cache@v6
@@ -188,3 +184,19 @@ jobs:
               throw "补丁失败: pathToFileURL 未写入"
           }
           Write-Host "补丁成功: $File"
+
+      - name: Build sdk, plugins and server
+        shell: pwsh
+        run: |
+          pnpm --filter @immich/sdk build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          pnpm --filter @immich/plugin-sdk build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          pnpm --filter @immich/plugin-core build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          Set-Location "$env:GITHUB_WORKSPACE\server"
+          pnpm run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
