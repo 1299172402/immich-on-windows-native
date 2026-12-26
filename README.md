@@ -33,8 +33,11 @@ https://github.com/libvips/build-win64-mxe/releases
 https://github.com/libvips/build-win64-mxe/releases/download/v8.19.0/vips-dev-x64-all-8.19.0.zip
 
 解压 压缩包内的 lib/libgio-2.0.lib 到 当前目录下的 build/libvips-shim/gio-2.0.lib
+
 解压 压缩包内的 lib/libglib-2.0.lib 到 当前目录下的 build/libvips-shim/glib-2.0.lib
+
 解压 压缩包内的 lib/libgmodule-2.0.lib 到 当前目录下的 build/libvips-shim/gmodule-2.0.lib
+
 解压 压缩包内的 lib/libgobject-2.0.lib 到 当前目录下的 build/libvips-shim/gobject-2.0.lib
 
 ```powershell
