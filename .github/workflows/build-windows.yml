@@ -200,3 +200,19 @@ jobs:
           Set-Location "$env:GITHUB_WORKSPACE\server"
           pnpm run build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build web and deploy to build/www
+        shell: pwsh
+        run: |
+          pnpm --filter immich-web build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $root = $env:GITHUB_WORKSPACE
+          New-Item -ItemType Directory -Force -Path "$root\build\www" | Out-Null
+
+          # robocopy 退出码：0–7 表示成功（不同级别的成功状态），8+ 才是失败
+          robocopy "$root\web\build" "$root\build\www" /MIR /NFL /NDL /NJH /NJS
+          if ($LASTEXITCODE -ge 8) { exit $LASTEXITCODE }
+          # 复位，避免 robocopy 返回 1（成功复制）被后续步骤误判
+          $global:LASTEXITCODE = 0
+          Write-Host "web deployed to build\www"
