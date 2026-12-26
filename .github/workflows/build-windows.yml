@@ -14,7 +14,7 @@ jobs:
     env:
       LIBVIPS_VERSION: "8.19.0"
       WALKRS_VERSION: "0.0.17"
-      # GEO_DATA_DATE: "2026-12-23"
+      GEO_DATA_DATE: "2026-12-23"
 
     steps:
       - uses: actions/checkout@v7
@@ -244,53 +244,53 @@ jobs:
           $global:LASTEXITCODE = 0
           Write-Host "web deployed to build\www"
 
-      # - name: Cache geodata downloads
-      #   uses: actions/cache@v6
-      #   with:
-      #     path: cache/geodata
-      #     key: geodata-${{ env.GEO_DATA_DATE }}-win64
+      - name: Cache geodata downloads
+        uses: actions/cache@v6
+        with:
+          path: cache/geodata
+          key: geodata-${{ env.GEO_DATA_DATE }}-win64
 
-      # - name: Prepare geodata
-      #   shell: pwsh
-      #   run: |
-      #     $root   = $env:GITHUB_WORKSPACE
-      #     $GeoDir = "$root\build\geodata"
-      #     $DlDir  = "$root\cache\geodata"
-      #     New-Item -ItemType Directory -Force -Path $GeoDir, $DlDir | Out-Null
+      - name: Prepare geodata
+        shell: pwsh
+        run: |
+          $root   = $env:GITHUB_WORKSPACE
+          $GeoDir = "$root\build\geodata"
+          $DlDir  = "$root\cache\geodata"
+          New-Item -ItemType Directory -Force -Path $GeoDir, $DlDir | Out-Null
 
-      #     Set-Location $DlDir
+          Set-Location $DlDir
 
-      #     # -f 让 HTTP 4xx/5xx 返回非零，避免错误页面被当成文件保存
-      #     if (-not (Test-Path cities500.zip)) {
-      #         curl.exe -fsSL -o cities500.zip "https://download.geonames.org/export/dump/cities500.zip"
-      #     }
-      #     if (-not (Test-Path admin1CodesASCII.txt)) {
-      #         curl.exe -fsSL -o admin1CodesASCII.txt "https://download.geonames.org/export/dump/admin1CodesASCII.txt"
-      #     }
-      #     if (-not (Test-Path admin2Codes.txt)) {
-      #         curl.exe -fsSL -o admin2Codes.txt "https://download.geonames.org/export/dump/admin2Codes.txt"
-      #     }
-      #     if (-not (Test-Path countryInfo.txt)) {
-      #         curl.exe -fsSL -o countryInfo.txt "https://download.geonames.org/export/dump/countryInfo.txt"
-      #     }
-      #     if (-not (Test-Path ne_10m_admin_0_countries.geojson)) {
-      #         curl.exe -fsSL -o ne_10m_admin_0_countries.geojson "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_0_countries.geojson"
-      #     }
+          # -f 让 HTTP 4xx/5xx 返回非零，避免错误页面被当成文件保存
+          if (-not (Test-Path cities500.zip)) {
+              curl.exe -fsSL -o cities500.zip "https://download.geonames.org/export/dump/cities500.zip"
+          }
+          if (-not (Test-Path admin1CodesASCII.txt)) {
+              curl.exe -fsSL -o admin1CodesASCII.txt "https://download.geonames.org/export/dump/admin1CodesASCII.txt"
+          }
+          if (-not (Test-Path admin2Codes.txt)) {
+              curl.exe -fsSL -o admin2Codes.txt "https://download.geonames.org/export/dump/admin2Codes.txt"
+          }
+          if (-not (Test-Path countryInfo.txt)) {
+              curl.exe -fsSL -o countryInfo.txt "https://download.geonames.org/export/dump/countryInfo.txt"
+          }
+          if (-not (Test-Path ne_10m_admin_0_countries.geojson)) {
+              curl.exe -fsSL -o ne_10m_admin_0_countries.geojson "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_0_countries.geojson"
+          }
 
-      #     # 统一校验：任一缺失直接让 job 失败，比每条 curl 单独检查 $LASTEXITCODE 更清晰
-      #     $required = 'cities500.zip','admin1CodesASCII.txt','admin2Codes.txt','countryInfo.txt','ne_10m_admin_0_countries.geojson'
-      #     foreach ($f in $required) {
-      #         if (-not (Test-Path "$DlDir\$f")) { throw "geodata 文件缺失: $f" }
-      #     }
+          # 统一校验：任一缺失直接让 job 失败，比每条 curl 单独检查 $LASTEXITCODE 更清晰
+          $required = 'cities500.zip','admin1CodesASCII.txt','admin2Codes.txt','countryInfo.txt','ne_10m_admin_0_countries.geojson'
+          foreach ($f in $required) {
+              if (-not (Test-Path "$DlDir\$f")) { throw "geodata 文件缺失: $f" }
+          }
 
-      #     # 解压 cities500（cache 命中时跳过）
-      #     if (-not (Test-Path "$DlDir\cities\cities500.txt")) {
-      #         Expand-Archive -Path cities500.zip -DestinationPath "$DlDir\cities" -Force
-      #     }
+          # 解压 cities500（cache 命中时跳过）
+          if (-not (Test-Path "$DlDir\cities\cities500.txt")) {
+              Expand-Archive -Path cities500.zip -DestinationPath "$DlDir\cities" -Force
+          }
 
-      #     # 组装到最终输出目录
-      #     Copy-Item "$DlDir\cities\cities500.txt" $GeoDir -Force
-      #     Copy-Item "$DlDir\admin1CodesASCII.txt","$DlDir\admin2Codes.txt","$DlDir\countryInfo.txt","$DlDir\ne_10m_admin_0_countries.geojson" $GeoDir -Force
-      #     Set-Content -Path "$GeoDir\geodata-date.txt" -Value $env:GEO_DATA_DATE -NoNewline
+          # 组装到最终输出目录
+          Copy-Item "$DlDir\cities\cities500.txt" $GeoDir -Force
+          Copy-Item "$DlDir\admin1CodesASCII.txt","$DlDir\admin2Codes.txt","$DlDir\countryInfo.txt","$DlDir\ne_10m_admin_0_countries.geojson" $GeoDir -Force
+          Set-Content -Path "$GeoDir\geodata-date.txt" -Value $env:GEO_DATA_DATE -NoNewline
 
-      #     Get-ChildItem $GeoDir | Select-Object Name, Length
+          Get-ChildItem $GeoDir | Select-Object Name, Length
