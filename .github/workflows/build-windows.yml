@@ -83,10 +83,10 @@ jobs:
           echo "LIBVIPS_BIN=$LibvipsDir\bin"             >> $env:GITHUB_ENV
 
       - name: Cache Rust target
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
-          path: target
-          key: rust-target-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+          path: native/target
+          key: rust-target-${{ runner.os }}-${{ hashFiles('native/Cargo.lock') }}
           restore-keys: |
             rust-target-${{ runner.os }}-
 
