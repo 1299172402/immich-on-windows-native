@@ -186,21 +186,30 @@ jobs:
           }
           Write-Host "补丁成功: $File"
 
-      # - name: Install extism-js
-      #   shell: pwsh
-      #   run: |
-      #     # 1) 下载并运行官方安装脚本
-      #     Invoke-WebRequest -Uri https://github.com/extism/js-pdk/raw/refs/tags/v1.7.0/install-windows.ps1 -OutFile install-windows.ps1
-      #     powershell -executionpolicy bypass -File .\install-windows.ps1
+      - name: Install extism-js v1.7.0
+        shell: pwsh
+        run: |
+          $ver = "1.7.0"
+          # 直接使用官方 Release 的 .gz 文件，URL 写死版本号
+          $url = "https://github.com/extism/js-pdk/releases/download/v$ver/extism-js-x86_64-windows-v$ver.gz"
+          $gz  = "$env:RUNNER_TEMP\extism-js-v$ver.gz"
+          $exe = "$env:RUNNER_TEMP\extism-js.exe"
 
-      #     # 2) 将安装目录持久化到后续步骤的 PATH 中
-      #     #    默认安装路径通常为 C:\Program Files\Extism 和 C:\Program Files\Binaryen
-      #     $extismPath = "C:\Program Files\Extism"
-      #     $binaryenPath = "C:\Program Files\Binaryen"
-      #     echo "PATH=$extismPath;$binaryenPath;$env:PATH" >> $env:GITHUB_ENV
+          Invoke-WebRequest -Uri $url -OutFile $gz
 
-      #     # 3) 验证安装
-      #     extism-js --version
+          # 解压 .gz 为可执行文件
+          $in  = [System.IO.File]::OpenRead($gz)
+          $out = [System.IO.File]::Create($exe)
+          $gzs = New-Object System.IO.Compression.GzipStream($in, [System.IO.Compression.CompressionMode]::Decompress)
+          $gzs.CopyTo($out)
+          $gzs.Dispose(); $out.Dispose(); $in.Dispose()
+
+          # 将 exe 所在目录持久化到后续步骤的 PATH 中
+          $dir = Split-Path $exe -Parent
+          echo "PATH=$dir;$env:PATH" >> $env:GITHUB_ENV
+
+          # 验证版本
+          extism-js --version   # 应输出 1.7.0
 
       # - name: Build sdk, plugins and server
       #   shell: pwsh
