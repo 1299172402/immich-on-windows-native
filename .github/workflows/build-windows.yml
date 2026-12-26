@@ -213,6 +213,51 @@ jobs:
         shell: pwsh
         run: extism-js --version
 
+      - name: Install Binaryen version_124
+        shell: pwsh
+        run: |
+          $ver = "124"
+          $url = "https://github.com/WebAssembly/binaryen/releases/download/version_$ver/binaryen-version_$ver-x86_64-windows.tar.gz"
+          $gz  = "$env:RUNNER_TEMP\binaryen-v$ver.tar.gz"
+          $dir = "$env:RUNNER_TEMP\binaryen"
+
+          Invoke-WebRequest -Uri $url -OutFile $gz
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          tar.exe -xzf $gz -C $dir
+
+          # 动态定位 wasm-merge.exe，避免硬编码解压后的顶层目录名
+          $wasmMerge = Get-ChildItem $dir -Recurse -Filter "wasm-merge.exe" | Select-Object -First 1
+          if (-not $wasmMerge) { throw "Binaryen 解压后未找到 wasm-merge.exe" }
+
+          $binDir = $wasmMerge.DirectoryName
+          echo "PATH=$binDir;$env:PATH" >> $env:GITHUB_ENV
+
+          # 当前步骤内验证
+          $env:Path = "$binDir;$env:Path"
+          wasm-merge --version
+
+      - name: Install extism CLI v1.6.3
+        shell: pwsh
+        run: |
+          $ver = "1.6.3"
+          $url = "https://github.com/extism/cli/releases/download/v$ver/extism-v$ver-windows-amd64.zip"
+          $zip = "$env:RUNNER_TEMP\extism-cli-v$ver.zip"
+          $dir = "$env:RUNNER_TEMP\extism-cli"
+
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          Expand-Archive -Path $zip -DestinationPath $dir -Force
+
+          # 找到 extism.exe 所在目录
+          $exe = Get-ChildItem $dir -Recurse -Filter "extism.exe" | Select-Object -First 1
+          if (-not $exe) { throw "extism CLI 解压后未找到 extism.exe" }
+
+          $binDir = $exe.DirectoryName
+          echo "PATH=$binDir;$env:PATH" >> $env:GITHUB_ENV
+
+          $env:Path = "$binDir;$env:Path"
+          extism --version
+
       - name: Build sdk, plugins and server
         shell: pwsh
         run: |
