@@ -81,6 +81,14 @@ jobs:
           echo "RUSTFLAGS=$rustFlags"                    >> $env:GITHUB_ENV
           echo "LIBVIPS_BIN=$LibvipsDir\bin"             >> $env:GITHUB_ENV
 
+      - name: Cache Rust target
+        uses: actions/cache@v4
+        with:
+          path: target
+          key: rust-target-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            rust-target-${{ runner.os }}-
+
       - name: Build @immich/native-core
         shell: pwsh
         run: |
