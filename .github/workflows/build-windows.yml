@@ -176,7 +176,7 @@ jobs:
           )
 
           # 2) 在 path: { join }, 后插入 import 属性（保留原缩进）
-          $content = $content -replace "(?m)^(\h*)path: \{ join \},", "`$1path: { join },`n`$1import: (filePath) => import(pathToFileURL(filePath).href),"
+          $content = $content -replace "(?m)^([ \t]*)path: \{ join \},", "`$1path: { join },`n`$1import: (filePath) => import(pathToFileURL(filePath).href),"
 
           [System.IO.File]::WriteAllText($File, $content)
 
