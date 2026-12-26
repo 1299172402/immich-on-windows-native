@@ -186,6 +186,22 @@ jobs:
           }
           Write-Host "补丁成功: $File"
 
+      - name: Install extism-js
+        shell: pwsh
+        run: |
+          # 1) 下载并运行官方安装脚本
+          Invoke-WebRequest -Uri https://github.com/extism/js-pdk/raw/refs/tags/v1.7.0/install-windows.ps1 -OutFile install-windows.ps1
+          powershell -executionpolicy bypass -File .\install-windows.ps1
+
+          # 2) 将安装目录持久化到后续步骤的 PATH 中
+          #    默认安装路径通常为 C:\Program Files\Extism 和 C:\Program Files\Binaryen
+          $extismPath = "C:\Program Files\Extism"
+          $binaryenPath = "C:\Program Files\Binaryen"
+          echo "PATH=$extismPath;$binaryenPath;$env:PATH" >> $env:GITHUB_ENV
+
+          # 3) 验证安装
+          extism-js --version
+
       - name: Build sdk, plugins and server
         shell: pwsh
         run: |
